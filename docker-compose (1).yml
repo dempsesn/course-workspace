@@ -1,0 +1,75 @@
+# IT7075 capstone lab: both targets on one private Docker network.
+#
+#   Bring up:        docker compose up -d
+#   Optional web:    docker compose --profile dvwa up -d      (or --profile webgoat)
+#   Status:          docker compose ps
+#   Reset a target:  docker compose restart service-target
+#   Stop all:        docker compose down
+#
+# SAFETY: no service below publishes a port. The targets are reachable only
+# from this instance, at the fixed addresses below. Never add a `ports:` line;
+# the Jetstream2 internal network is shared by the whole class.
+#
+# If you change an address or the subnet, change lab/scope.py to match.
+
+name: it7075-lab
+
+services:
+  # Partner A: the service side. A community container build of Metasploitable 2.
+  service-target:
+    image: tleemcjr/metasploitable2:latest
+    container_name: service-target
+    hostname: metasploitable
+    command: sh -c "/bin/services.sh && tail -f /dev/null"
+    restart: unless-stopped
+    networks:
+      lab:
+        ipv4_address: 172.30.0.10
+
+  # Partner B: the web side. OWASP Juice Shop, on port 3000.
+  web-target:
+    image: bkimminich/juice-shop:latest
+    container_name: web-target
+    restart: unless-stopped
+    networks:
+      lab:
+        ipv4_address: 172.30.0.20
+
+  # Optional web targets. Start with --profile; add the address to scope.py first.
+  dvwa:
+    image: vulnerables/web-dvwa:latest
+    container_name: dvwa
+    profiles: ["dvwa"]
+    restart: unless-stopped
+    networks:
+      lab:
+        ipv4_address: 172.30.0.21
+
+  webgoat:
+    image: webgoat/webgoat:latest
+    container_name: webgoat
+    profiles: ["webgoat"]
+    restart: unless-stopped
+    networks:
+      lab:
+        ipv4_address: 172.30.0.22
+
+  # Going further: add your own targets here, on the next free address,
+  # with NO ports: section. Example (check the environment's README first):
+  #
+  # apache-2449:
+  #   image: vulhub/httpd:2.4.49
+  #   container_name: apache-2449
+  #   networks:
+  #     lab:
+  #       ipv4_address: 172.30.0.30
+
+networks:
+  lab:
+    name: it7075-lab
+    # internal: the targets cannot reach the internet, so a compromised target
+    # cannot call out. Your instance can still reach them at their addresses.
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
